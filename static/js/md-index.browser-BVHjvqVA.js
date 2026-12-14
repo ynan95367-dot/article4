@@ -1,0 +1,1 @@
+export{n as EventStreamSerde,a as eventStreamSerdeProvider}from"./md-dist-es-CC56E6k8.js";
