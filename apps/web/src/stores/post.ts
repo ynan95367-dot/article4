@@ -5,6 +5,7 @@ import { t } from '@/i18n/translate'
 import { debounce } from '@/lib/debounce'
 import { normalizePostHistory, toStoredDateTime } from '@/lib/format/datetime'
 import { postSignature } from '@/lib/post-signature'
+import { pruneLocalImageSessions } from '@/services/local-images/session'
 import { documentRepo, getLoadedDocuments, store } from '@/storage'
 import { addPrefix } from '@/storage/prefix'
 import { clearDocumentsPagehideBackup, writeDocumentsPagehideBackup } from '@/storage/repositories/documents-backup'
@@ -47,6 +48,7 @@ export const usePostStore = defineStore(`post`, () => {
     loaded?.length ? normalizePosts(loaded) : [createDefaultPost()],
   )
 
+  watch(() => posts.value.map(post => post.id), ids => pruneLocalImageSessions(ids))
   const currentPostId = store.reactive(addPrefix(`current_post_id`), ``)
   const sortMode = store.reactive(addPrefix(`sort_mode`), `create-old-new`)
 

@@ -2,6 +2,7 @@
 import { FileText, Globe, Loader2, Upload } from '@lucide/vue'
 import { usePostStore } from '@/stores/post'
 import { useUIStore } from '@/stores/ui'
+import LocalFolderImport from './LocalFolderImport.vue'
 
 const { t } = useI18n()
 const postStore = usePostStore()
@@ -9,7 +10,7 @@ const uiStore = useUIStore()
 
 const { isShowImportMdDialog } = storeToRefs(uiStore)
 
-const activeTab = ref<'url' | 'file'>(`file`)
+const activeTab = ref<'url' | 'file' | 'folder'>(`file`)
 
 /**
  * Detect local image paths in Markdown content
@@ -264,6 +265,10 @@ function onOpenChange(val: boolean) {
 }
 
 watch(isShowImportMdDialog, (visible) => {
+  if (visible) {
+    activeTab.value = uiStore.importLocalFolder ? 'folder' : 'file'
+    uiStore.importLocalFolder = false
+  }
   if (!visible || !uiStore.importMdOpenUrl)
     return
   const urlToImport = uiStore.importMdOpenUrl
@@ -272,7 +277,7 @@ watch(isShowImportMdDialog, (visible) => {
   activeTab.value = `url`
   urlError.value = ``
   nextTick(() => importFromUrl())
-})
+}, { immediate: true })
 </script>
 
 <template>
@@ -286,12 +291,15 @@ watch(isShowImportMdDialog, (visible) => {
       </DialogHeader>
 
       <Tabs v-model="activeTab" class="w-full">
-        <TabsList class="grid w-full grid-cols-2">
+        <TabsList class="grid w-full grid-cols-3">
           <TabsTrigger value="file">
             <span class="inline-flex items-center">
               <Upload class="mr-2 size-4 shrink-0" />
               {{ t('importMd.localFile') }}
             </span>
+          </TabsTrigger>
+          <TabsTrigger value="folder">
+            本地素材
           </TabsTrigger>
           <TabsTrigger value="url">
             <span class="inline-flex items-center">
@@ -301,6 +309,9 @@ watch(isShowImportMdDialog, (visible) => {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="folder" class="mt-4">
+          <LocalFolderImport @imported="closeDialog" />
+        </TabsContent>
         <TabsContent value="file" class="mt-4">
           <div
             role="button"

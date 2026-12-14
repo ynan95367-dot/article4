@@ -16,7 +16,7 @@ const { t } = useI18n()
 const renderStore = useRenderStore()
 const uiStore = useUIStore()
 
-const { output } = storeToRefs(renderStore)
+const { output, localImageReport } = storeToRefs(renderStore)
 const { isDark, isMobile, viewMode, previewDevice } = storeToRefs(uiStore)
 
 const effectivePreviewWidth = computed(() => {
@@ -119,6 +119,15 @@ defineExpose({
             effectivePreviewWidth === 'w-[375px]' ? 'max-w-full' : '',
           ]"
         >
+          <details v-if="localImageReport" class="border-b p-2 text-xs text-muted-foreground">
+            <summary class="cursor-pointer">
+              本地图片共 {{ localImageReport.matched + localImageReport.missing.length }} 处，加载中 {{ localImageReport.pending }}，加载失败 {{ localImageReport.failed.length }}，已匹配 {{ localImageReport.matched }} 处，未匹配 {{ localImageReport.missing.length }} 处
+            </summary>
+            <p v-for="(path, i) in [...localImageReport.missing, ...localImageReport.failed]" :key="i" class="break-all text-destructive">
+              {{ path }}
+            </p>
+            <p>原 Markdown 路径保留；刷新后素材需重新导入。</p>
+          </details>
           <section
             id="output"
             class="w-full"

@@ -1,6 +1,8 @@
 import { inlineEmojiImagesAsBase64 } from '@/lib/export/inlineEmojiImages'
 import { stripUnresolvedAsyncPlaceholders, waitForPreviewReady } from '@/lib/preview/preview-ready'
+import { inlineLocalImages } from '@/services/local-images/session'
 import { useEditorStore } from '@/stores/editor'
+import { usePostStore } from '@/stores/post'
 import { useRenderStore } from '@/stores/render'
 import { useThemeStore } from '@/stores/theme'
 import { useUIStore } from '@/stores/ui'
@@ -57,6 +59,7 @@ export async function processClipboardContent(primaryColor: string) {
   const themeStore = useThemeStore()
   const uiStore = useUIStore()
   const content = editorStore.getContent()
+  const localPostId = usePostStore().currentPostId
   const wechatThemeMode = `light` as const
   const rerenderForLight = uiStore.isDark
 
@@ -66,7 +69,13 @@ export async function processClipboardContent(primaryColor: string) {
   const previewReady = await waitForPreviewReady(undefined, { themeMode: wechatThemeMode })
 
   try {
+    if (usePostStore().currentPostId !== localPostId)
+      throw new Error(`复制期间文章已切换，请重试`)
+    const missing = renderStore.localImageReport?.missing ?? []
+    if (missing.length)
+      throw new Error(`存在未匹配的本地图片：${missing.slice(0, 5).join('、')}，请补齐素材后再复制`)
     const clipboardDiv = outputElement.cloneNode(true) as HTMLElement
+
     stripUnresolvedAsyncPlaceholders(clipboardDiv)
     prepareDiagramSvgsForWeChat(clipboardDiv)
     await inlineEmojiImagesAsBase64(clipboardDiv)
@@ -118,6 +127,9 @@ export async function processClipboardContent(primaryColor: string) {
     sanitizeSvgsForWeChat(clipboardDiv)
     prepareMathFormulasForWeChat(clipboardDiv)
     applyWeChatStructureFixes(clipboardDiv)
+    await inlineLocalImages(clipboardDiv, localPostId)
+    if (usePostStore().currentPostId !== localPostId)
+      throw new Error('复制期间文章已切换，请重试')
 
     return {
       html: clipboardDiv.innerHTML,

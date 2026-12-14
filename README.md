@@ -1,3 +1,24 @@
+## article4 本地素材增强版
+
+基于 doocs/md 29239cd。打开[增强版编辑器](https://ynan95367-dot.github.io/article4/)，使用「文件 → 导入 → 导入 Markdown（含本地图片）」。选择仅含本篇文章及可分享素材的共同父目录，确认文章后导入。检查预览上方的统计，再点原有「复制」。仅导入可信 Markdown，文档可引用所选目录内的图片。刷新后需重新导入，Markdown 导出保留路径。
+
+路径示例为 `![示例](<../图片/封面 1.png>)`（请替换为真实相对路径）。推荐 Chrome 或 Edge。缺图、解码失败或本地图片合计超过 32 MiB（重复引用计入）时请先修复。微信端能否接收以实际粘贴为准。
+
+## 本地开发与部署
+
+使用 Node 24、pnpm 12.29.0。在仓库根目录执行以下命令。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm web dev
+pnpm --filter @md/web test
+pnpm web build --base=/article4/
+```
+
+访问开发服务输出的 /md/ 地址。将 apps/web/dist 内容和空文件 .nojekyll 提交到 gh-pages 分支根目录，Pages 选择该分支。后续更新需重新构建发布。Vercel 静态站使用仓库根目录，构建命令 pnpm web build --base=/ ，输出 apps/web/dist。纯静态部署不提供额外后端服务。详见 [进度与验收](PROGRESS.md)。
+
+## 以下为上游说明
+
 <div align="center">
 
 [![doocs-md](https://cdn-doocs.oss-cn-shenzhen.aliyuncs.com/gh/doocs/md/images/logo-2.png)](https://github.com/doocs/md)

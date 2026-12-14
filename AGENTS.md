@@ -171,3 +171,7 @@ Reusable workflows live in [`.agents/skills/`](./.agents/skills/) (canonical). C
 | `wechat-svg` | WeChat SVG whitelist, bubbling-group interaction, paste compatibility (`/wechat-svg`) |
 
 Invoke manually: `/skill-name` in Cursor or Claude Code; OpenCode uses the `skill` tool.
+
+## article4 长期约束
+
+先读 REQUIREMENTS.md、ARCHITECTURE.md、PROGRESS.md。仅向 ynan95367-dot/article4 推送，保留 backup/pre-doocs-8731722 和原历史。升级时复核上游渲染、过滤、剪贴板及菜单挂载时机。禁止把临时资源地址写进文章、放宽过滤、自动上传本地素材或提交密钥。维护中文验收记录，区分浏览器读回与微信实测。

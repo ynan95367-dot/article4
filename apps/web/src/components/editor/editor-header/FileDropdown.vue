@@ -81,6 +81,9 @@ function exportEditorContent2PDF() {
           {{ t('menu.import') }}
         </MenubarSubTrigger>
         <MenubarSubContent class="min-w-56">
+          <MenubarItem @click="uiStore.importLocalFolder = true; toggleShowImportMdDialog(true)">
+            导入 Markdown（含本地图片）
+          </MenubarItem>
           <MenubarItem @click="toggleShowImportMdDialog(true)">
             <FileText class="mr-2 size-4" />
             {{ t('menu.importMarkdown') }}
@@ -190,6 +193,9 @@ function exportEditorContent2PDF() {
           {{ t('menu.import') }}
         </MenubarSubTrigger>
         <MenubarSubContent class="min-w-56">
+          <MenubarItem @click="uiStore.importLocalFolder = true; toggleShowImportMdDialog(true)">
+            导入 Markdown（含本地图片）
+          </MenubarItem>
           <MenubarItem @click="toggleShowImportMdDialog(true)">
             <FileText class="mr-2 size-4" />
             {{ t('menu.importMarkdown') }}

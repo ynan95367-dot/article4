@@ -1,8 +1,11 @@
 import type { RendererAPI } from '@md/shared/types'
+import type { LocalImageReport } from '@/services/local-images/session'
 import { postProcessHtml, renderMarkdown } from '@md/core/utils'
 import { t } from '@/i18n/translate'
 import { resolveAssetUrl } from '@/services/emoji/urlResolver'
+import { applyLocalImages, localImageRevision } from '@/services/local-images/session'
 import { useCustomComponentStore } from './customComponent'
+import { usePostStore } from './post'
 import { useThemeStore } from './theme'
 import { useUIStore } from './ui'
 
@@ -15,6 +18,8 @@ export interface RenderOptions {
 /** Markdown rendering, HTML output, and heading extraction. */
 export const useRenderStore = defineStore(`render`, () => {
   const output = ref(``)
+  const localImageReport = ref<LocalImageReport | null>(null)
+  let lastLocalKey = ``
 
   const readingTime = reactive({
     chars: 0,
@@ -127,7 +132,10 @@ export const useRenderStore = defineStore(`render`, () => {
     const themeMode = options?.themeMode ?? (uiStore.isDark ? `dark` : `light`)
     const optionsFingerprint = buildOptionsFingerprint(themeMode, themeStore, componentStore)
 
-    if (!options?.force && content === lastContent && optionsFingerprint === lastOptionsFingerprint)
+    const localPostId = usePostStore().currentPostId
+    const localRevision = localImageRevision(localPostId)
+    const localKey = localRevision ? `${localPostId}:${localRevision}` : ``
+    if (!options?.force && content === lastContent && optionsFingerprint === lastOptionsFingerprint && localKey === lastLocalKey)
       return output.value
 
     // isUseIndent / isUseJustify are applied via CSS variables, not renderer options
@@ -151,7 +159,10 @@ export const useRenderStore = defineStore(`render`, () => {
     readingTime.words = readingTimeResult.words
     readingTime.minutes = Math.ceil(readingTimeResult.minutes)
 
-    output.value = extractTitles(postProcessHtml(baseHtml, readingTimeResult, renderer))
+    const localResult = applyLocalImages(extractTitles(postProcessHtml(baseHtml, readingTimeResult, renderer)), localPostId)
+    output.value = localResult.html
+    localImageReport.value = localResult.report
+    lastLocalKey = localKey
 
     lastContent = content
     lastOptionsFingerprint = optionsFingerprint
@@ -190,6 +201,7 @@ export const useRenderStore = defineStore(`render`, () => {
   return {
     // State
     output,
+    localImageReport,
     readingTime,
     titleList,
 
