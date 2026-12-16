@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { FileText, Globe, Loader2, Upload } from '@lucide/vue'
+import { registerSelectedImages } from '@/services/local-images/session'
 import { usePostStore } from '@/stores/post'
 import { useUIStore } from '@/stores/ui'
 import LocalFolderImport from './LocalFolderImport.vue'
@@ -64,6 +65,8 @@ async function importContent(title: string, content: string): Promise<boolean> {
 
         unwatch()
         postStore.addPost(title)
+        if (data.localFiles)
+          registerSelectedImages(postStore.currentPostId, data.localFiles)
         postStore.updatePostContent(postStore.currentPostId, data.skipUpload ? content : data.markdownContent)
         closeDialog()
         resolve(true)

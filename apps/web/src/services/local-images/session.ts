@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { referenceKey } from './folder'
 import { imageMime, isLocalReference, normalizePath, resolveRelativePath } from './path'
 
 export interface LocalImageReport { pending: number, failed: string[], matched: number, missing: string[] }
@@ -40,6 +41,17 @@ export function registerLocalImageSession(postId: string, markdownPath: string, 
   removeLocalImageSession(postId)
   sessions.set(postId, { markdownPath, files: index, revision: ++revision })
 }
+export function registerSelectedImages(postId: string, entries: [string, File][]) {
+  const files = new Map<string, Asset>()
+  for (const [key, file] of entries) {
+    const mime = imageMime(file.name)
+    if (mime)
+      files.set(key, { file, mime })
+  }
+  removeLocalImageSession(postId)
+  sessions.set(postId, { markdownPath: '', files, revision: ++revision })
+}
+
 export function localImageRevision(postId: string) {
   return sessions.get(postId)?.revision ?? 0
 }
@@ -55,7 +67,7 @@ export function applyLocalImages(html: string, postId: string): { html: string, 
     const source = img.getAttribute('src') ?? ''
     if (!isLocalReference(source))
       return
-    const path = resolveRelativePath(session.markdownPath, source)
+    const path = session.markdownPath ? resolveRelativePath(session.markdownPath, source) : referenceKey(source)
     const asset = path ? session.files.get(path) : undefined
     if (!asset) {
       report.missing.push(source + (!path ? '（路径无效或超出目录）' : '（未找到、路径重复、格式不支持或文件为空）'))

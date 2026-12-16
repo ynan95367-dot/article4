@@ -108,6 +108,7 @@ export const useUIStore = defineStore(`ui`, () => {
   const localImageUploadData = ref<{
     markdownContent: string
     detectedPaths: string[]
+    localFiles?: [string, File][]
     processed?: boolean
     skipUpload?: boolean
     successCount?: number

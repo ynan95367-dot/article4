@@ -167,3 +167,6 @@
 ### 4. 贡献者
 
 @YangFong @yanglbme @bravekingzhang @DandelionCloud
+
+## article4 2026-12-16
+修正普通导入的编码路径、重复文件名和计数，增加仅本地使用入口。

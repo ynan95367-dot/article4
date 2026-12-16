@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/dialog'
 import { progress as Progress } from '@/components/ui/progress'
 import { useImageUploader } from '@/composables/useImageUploader'
+import { indexImageFolder, referenceKey } from '@/services/local-images/folder'
+import { imageMime } from '@/services/local-images/path'
 import { useUIStore } from '@/stores/ui'
 
 const { t } = useI18n()
@@ -34,14 +36,8 @@ const uploadErrors = ref<Record<string, string>>({})
 
 const folderFiles = ref<File[]>([])
 
-const matchedCount = computed(() => {
-  let count = 0
-  for (const path of selectedPaths.value) {
-    if (findMatchedFile(path))
-      count++
-  }
-  return count
-})
+const match = computed(() => indexImageFolder(folderFiles.value))
+const matchedCount = computed(() => uiStore.localImageUploadData?.detectedPaths.filter(path => match.value(path)).length ?? 0)
 
 const hasUploadAttempt = computed(() =>
   Object.keys(uploadResults.value).length > 0 || Object.keys(uploadErrors.value).length > 0,
@@ -67,6 +63,9 @@ function handleFolderSelect(event: Event) {
   if (!files || files.length === 0)
     return
 
+  uploadResults.value = {}
+  uploadErrors.value = {}
+  progressValue.value = 0
   folderFiles.value = Array.from(files)
 
   for (const path of selectedPaths.value) {
@@ -83,26 +82,25 @@ function handleFolderSelect(event: Event) {
   ;(event.target as HTMLInputElement).value = ''
 }
 
-/**
- * Find a matching file in the folder for a path
- */
-function findMatchedFile(path: string): File | undefined {
-  const pathFileName = path.split(/[/\\]/).pop()!.toLowerCase()
-  const fileArray = folderFiles.value
+function findMatchedFile(path: string) {
+  return match.value(path)
+}
 
-  // Round 1: exact filename match
-  for (const file of fileArray) {
-    if (file.name.toLowerCase() === pathFileName)
-      return file
+function useLocal() {
+  const data = uiStore.localImageUploadData
+  if (!data)
+    return
+  const localFiles: [string, File][] = []
+  for (const path of selectedPaths.value) {
+    const file = findMatchedFile(path)
+    if (!file || !imageMime(file.name)) {
+      toast.error('请检查匹配结果，本地模式支持 PNG、JPEG、GIF 和 WebP')
+      return
+    }
+    localFiles.push([referenceKey(path), file])
   }
-  // Round 2: match without extension
-  const pathBase = pathFileName.replace(/\.[^.]+$/, '')
-  for (const file of fileArray) {
-    const fileBase = file.name.toLowerCase().replace(/\.[^.]+$/, '')
-    if (fileBase === pathBase)
-      return file
-  }
-  return undefined
+  uiStore.localImageUploadData = { ...data, localFiles, processed: true }
+  isDialogOpen.value = false
 }
 
 async function handleUpload() {
@@ -206,7 +204,7 @@ function onOpenChange(val: boolean) {
               {{ t('localImage.detectedCount', { count: uiStore.localImageUploadData.detectedPaths.length }) }}
             </span>
             <span v-if="folderFiles.length > 0" class="text-xs text-muted-foreground">
-              {{ t('localImage.matchedCount', { matched: matchedCount, total: selectedPaths.size }) }}
+              {{ t('localImage.matchedCount', { matched: matchedCount, total: uiStore.localImageUploadData.detectedPaths.length }) }}
             </span>
           </div>
           <div class="max-h-48 overflow-auto p-2">
@@ -228,11 +226,12 @@ function onOpenChange(val: boolean) {
               >
               <FileImage class="h-3.5 w-3.5 shrink-0" />
               <span class="truncate" :title="path">{{ path }}</span>
-              <span v-if="uploadResults[path]" class="ml-auto shrink-0 text-green-600">
+              <span v-if="folderFiles.length && !findMatchedFile(path)" class="ml-auto shrink-0 text-amber-600">{{ findMatchedFile(path) === null ? '同名冲突' : '未找到' }}</span>
+              <span v-else-if="uploadResults[path]" class="ml-auto shrink-0 text-green-600">
                 <Check class="h-3.5 w-3.5" />
               </span>
               <span v-else-if="uploadErrors[path]" class="ml-auto shrink-0 text-destructive" :title="uploadErrors[path]">
-                <X class="h-3.5 w-3.5" />
+                上传失败 <X class="h-3.5 w-3.5" />
               </span>
             </div>
           </div>
@@ -243,6 +242,7 @@ function onOpenChange(val: boolean) {
         <label v-if="!isAllUploaded" class="block">
           <input
             type="file"
+            :disabled="isUploading"
             webkitdirectory
             multiple
             accept="image/*"
@@ -255,6 +255,9 @@ function onOpenChange(val: boolean) {
           </Button>
         </label>
 
+        <Button v-if="folderFiles.length && !isAllUploaded" class="w-full" :disabled="isUploading || !selectedPaths.size" @click="useLocal">
+          仅本地使用（无需图床）
+        </Button>
         <div v-if="isAllUploaded" class="flex justify-end pt-2">
           <Button @click="handleApply">
             {{ t('common.done') }}
