@@ -127,7 +127,8 @@ export async function processClipboardContent(primaryColor: string) {
     sanitizeSvgsForWeChat(clipboardDiv)
     prepareMathFormulasForWeChat(clipboardDiv)
     applyWeChatStructureFixes(clipboardDiv)
-    await inlineLocalImages(clipboardDiv, localPostId)
+    if (await inlineLocalImages(clipboardDiv, localPostId))
+      toast.info('已自动压缩复制用的大图，原文件保持不变')
     if (usePostStore().currentPostId !== localPostId)
       throw new Error('复制期间文章已切换，请重试')
 

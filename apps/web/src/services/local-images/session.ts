@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { referenceKey } from './folder'
+import { optimizationThreshold, smallerCopy } from './optimize'
 import { imageMime, isLocalReference, normalizePath, resolveRelativePath } from './path'
 
 export interface LocalImageReport { pending: number, failed: string[], matched: number, missing: string[] }
@@ -7,8 +8,6 @@ interface Asset { file: File, mime: string, url?: string }
 interface Session { markdownPath: string, files: Map<string, Asset>, revision: number }
 const sessions = new Map<string, Session>()
 let revision = 0
-
-const MAX_CLIPBOARD = 32 * 1024 * 1024
 
 export function removeLocalImageSession(postId: string) {
   const session = sessions.get(postId)
@@ -85,19 +84,20 @@ export function applyLocalImages(html: string, postId: string): { html: string, 
   })
   return { html: template.innerHTML, report }
 }
-function dataUrl(asset: Asset): Promise<string> {
+function dataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('图片读取失败'))
     reader.onerror = () => reject(reader.error ?? new Error('图片读取失败'))
     reader.onabort = () => reject(new Error('图片读取取消'))
-    reader.readAsDataURL(new Blob([asset.file], { type: asset.mime }))
+    reader.readAsDataURL(blob)
   })
 }
-async function validateImage(url: string): Promise<void> {
+async function validateImage(url: string) {
   const image = new Image()
   image.src = url
   await image.decode()
+  return image
 }
 /** Work only on the clipboard clone; retain original GIF bytes rather than rasterizing. */
 export async function inlineLocalImages(root: HTMLElement, postId: string) {
@@ -114,17 +114,28 @@ export async function inlineLocalImages(root: HTMLElement, postId: string) {
     return asset ? [{ img, asset }] : []
   })
   const bytes = tasks.reduce((n, task) => n + task.asset.file.size, 0)
-  if (bytes > MAX_CLIPBOARD)
-    throw new Error('本地图片总量超过 32 MB，请压缩图片或使用图床')
-  const cache = new Map<Asset, string>()
+  const budget = bytes > optimizationThreshold ? 20 * 1024 * 1024 / tasks.length : Infinity
+  const cache = new Map<Asset, { url: string, size: number }>()
+  let total = 0
   for (const { img, asset } of tasks) {
-    let url = cache.get(asset)
-    if (!url) {
-      try { await validateImage(asset.url!); url = await dataUrl(asset) }
-      catch { throw new Error(`本地图片无法解码或读取：${asset.file.name}`) }
-      cache.set(asset, url)
+    let entry = cache.get(asset)
+    let blob: Blob | undefined
+    if (!entry) {
+      const image = await validateImage(asset.url!).catch(() => {
+        throw new Error(`本地图片无法解码：${asset.file.name}`)
+      })
+      const smaller = await smallerCopy(image, asset.file, asset.mime, budget).catch(() => undefined)
+      blob = smaller ?? new Blob([asset.file], { type: asset.mime })
     }
-    img.setAttribute('src', url)
+    total += entry?.size ?? blob!.size
+    if (total > 96 * 1024 * 1024)
+      throw new Error('优化后图片仍超过 96 MiB，请拆分文章或缩小大图后再复制')
+    if (!entry) {
+      entry = { url: await dataUrl(blob!), size: blob!.size }
+      cache.set(asset, entry)
+    }
+    img.setAttribute('src', entry.url)
     img.removeAttribute('srcset')
   }
+  return total < bytes
 }
